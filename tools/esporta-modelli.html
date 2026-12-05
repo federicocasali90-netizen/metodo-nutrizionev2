@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Esporta modelli 3D · Metodo Nutrizione</title>
+<style>
+  body { margin: 0; padding: 32px 20px; font: 16px/1.6 system-ui, sans-serif; background: #050D0B; color: #EEF6F1; }
+  main { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 8px; }
+  p { color: #B7C9C0; }
+  button { margin: 16px 0; padding: 12px 20px; border: 0; border-radius: 999px; background: #B9F27A; color: #06130F; font-weight: 800; cursor: pointer; }
+  ul { padding: 0; list-style: none; }
+  li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; margin-bottom: 6px; border-radius: 12px; background: rgb(255 255 255 / 5%); }
+  a { color: #7FF2C6; }
+  code { color: #D8F46A; }
+</style>
+<script type="importmap">{"imports":{"three":"../js/vendor/three.module.min.js","three/addons/":"../js/vendor/addons/"}}</script>
+</head>
+<body>
+<main>
+  <h1>Esporta i modelli 3D in .glb</h1>
+  <p>Questa pagina costruisce i modelli di <code>js/model-library.js</code> e li salva come file <code>.glb</code>. Scarica i file e mettili nella cartella <code>models/</code> del sito. Servono solo se modifichi la libreria: i file pronti sono già in <code>models/</code>.</p>
+  <button id="go" type="button">Crea i file .glb</button>
+  <ul id="list"></ul>
+</main>
+<script type="module">
+  import * as THREE from 'three';
+  import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+  import { buildModel, createMaterials, MODEL_KEYS } from '../js/model-library.js';
+  import leaves from '../js/data/logo-leaves.js';
+
+  const list = document.getElementById('list');
+  // ?salva=URL invia i file a un piccolo server locale (tools/salva_file.py) invece di scaricarli
+  const saveTo = new URLSearchParams(location.search).get('salva');
+
+  async function exportAll() {
+    const exporter = new GLTFExporter();
+    const results = {};
+    list.innerHTML = '';
+    for (const key of MODEL_KEYS) {
+      const model = buildModel(key, createMaterials(), { leaves });
+      const scene = new THREE.Scene();
+      scene.add(model);
+      const buffer = await exporter.parseAsync(scene, { binary: true, onlyVisible: true });
+      const blob = new Blob([buffer], { type: 'model/gltf-binary' });
+      const kb = (buffer.byteLength / 1024).toFixed(0);
+      results[key] = buffer.byteLength;
+      const li = document.createElement('li');
+      if (saveTo) {
+        const res = await fetch(`${saveTo}/${key}.glb`, { method: 'PUT', body: blob });
+        li.innerHTML = `<span>${key}.glb · ${kb} KB</span><span>${res.ok ? 'salvato' : 'errore'}</span>`;
+      } else {
+        const url = URL.createObjectURL(blob);
+        li.innerHTML = `<span>${key}.glb · ${kb} KB</span><a href="${url}" download="${key}.glb">Scarica</a>`;
+      }
+      list.appendChild(li);
+    }
+    window.__exported = results;
+    return results;
+  }
+  window.exportAll = exportAll;
+  document.getElementById('go').addEventListener('click', exportAll);
+</script>
+</body>
+</html>

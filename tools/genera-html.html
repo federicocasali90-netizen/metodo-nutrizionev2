@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Genera HTML · Metodo Nutrizione</title>
+<style>
+  body { margin: 0; padding: 32px 20px; font: 16px/1.6 system-ui, sans-serif; background: #050D0B; color: #EEF6F1; }
+  main { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 8px; }
+  p { color: #B7C9C0; }
+  button { margin: 16px 0; padding: 12px 20px; border: 0; border-radius: 999px; background: #B9F27A; color: #06130F; font-weight: 800; cursor: pointer; }
+  a { color: #7FF2C6; }
+  code { color: #D8F46A; }
+  #out { padding: 14px; border-radius: 12px; background: rgb(255 255 255 / 5%); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Scrivi i testi dentro index.html</h1>
+  <p>Dopo aver modificato <code>js/content.js</code>, premi il pulsante: i testi vengono scritti anche dentro <code>index.html</code>, così Google li legge subito e la pagina si capisce anche senza JavaScript. Le modifiche si vedono comunque già sul sito, anche senza questo passaggio.</p>
+  <button id="go" type="button">Aggiorna index.html</button>
+  <div id="out" hidden></div>
+</main>
+<script type="module">
+  import content from '../js/content.js';
+  import { renderNav, renderSections, renderFooter, renderDots } from '../js/render.js';
+
+  const saveTo = new URLSearchParams(location.search).get('salva');
+  const out = document.getElementById('out');
+
+  const fill = (html, tag, inner) => {
+    const re = new RegExp(`<!--${tag}-->[\\s\\S]*?<!--/${tag}-->`);
+    if (!re.test(html)) throw new Error(`Segnaposto ${tag} non trovato in index.html`);
+    return html.replace(re, () => `<!--${tag}-->${inner}<!--/${tag}-->`);
+  };
+
+  async function generate() {
+    let html = await (await fetch('../index.html', { cache: 'no-store' })).text();
+    html = fill(html, 'NAV', renderNav(content));
+    html = fill(html, 'DOTS', renderDots(content));
+    html = fill(html, 'HUD', renderSections(content) + '\n');
+    html = fill(html, 'FOOTER', renderFooter(content) + '\n');
+    out.hidden = false;
+    if (saveTo) {
+      const res = await fetch(`${saveTo}/index.html`, { method: 'PUT', body: new Blob([html], { type: 'text/html' }) });
+      out.textContent = res.ok ? 'index.html aggiornato.' : 'Errore nel salvataggio.';
+    } else {
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      out.innerHTML = `Pronto: <a href="${url}" download="index.html">scarica index.html</a> e mettilo al posto di quello attuale.`;
+    }
+    return html.length;
+  }
+  window.generate = generate;
+  document.getElementById('go').addEventListener('click', () => generate().catch(e => { out.hidden = false; out.textContent = e.message; }));
+</script>
+</body>
+</html>
