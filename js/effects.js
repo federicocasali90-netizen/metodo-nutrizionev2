@@ -40,7 +40,8 @@ export async function createEffects(renderer, scene, camera, { mobile, dpr, safe
 
   let composer = null;
   let enabled = false;
-  let samples = 0, total = 0, warmup = 90;
+  // misure a tempo (non a fotogrammi), così anche un telefono lento si adatta in pochi secondi
+  let samples = 0, total = 0, warmup = 1.0, last = 0;
 
   const fx = {
     get active() { return enabled; },
@@ -50,10 +51,13 @@ export async function createEffects(renderer, scene, camera, { mobile, dpr, safe
       if (composer) composer.setSize(w, h);
     },
     /* misura la fluidità: se il dispositivo fatica, abbassa la qualità */
-    tick(dt) {
-      if (warmup > 0) { warmup--; return; }
+    tick() {
+      // tempo reale tra due fotogrammi (il dt dell'animazione è limitato a 0,05 s)
+      const now = performance.now(), dt = last ? (now - last) / 1000 : 0; last = now;
+      if (dt > 0.5) return; // scheda rimasta in pausa: non conta
+      if (warmup > 0) { warmup -= dt; return; }
       total += dt; samples++;
-      if (samples < 120) return;
+      if (total < 1.5) return;
       const fps = samples / total;
       samples = 0; total = 0;
       if (fps >= MIN_FPS) return;
@@ -61,7 +65,7 @@ export async function createEffects(renderer, scene, camera, { mobile, dpr, safe
         level++;
         applyRatio(ladder[level]);
         console.info(`Risoluzione ridotta a ${ladder[level]}× (${fps.toFixed(0)} fps).`);
-        warmup = 60;
+        warmup = 0.5;
       } else if (enabled) {
         enabled = false;
         console.info(`Bloom spento automaticamente (${fps.toFixed(0)} fps).`);
@@ -76,23 +80,37 @@ export async function createEffects(renderer, scene, camera, { mobile, dpr, safe
       import('three/addons/postprocessing/EffectComposer.js'),
       import('three/addons/postprocessing/RenderPass.js'),
       import('three/addons/postprocessing/UnrealBloomPass.js'),
-      import('three/addons/postprocessing/OutputPass.js')
+      import('three/addons/postprocessing/OutputPass.js'),
+      import('three/addons/postprocessing/ShaderPass.js')
     ]);
   } catch (err) {
     console.warn('Bloom non disponibile, rendering normale.', err);
     return fx;
   }
-  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = mods;
+  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }] = mods;
 
   const cfg = mobile ? BLOOM.mobile : BLOOM.desktop;
-  // Bordi lisci (multisample) solo su desktop: Safari su iPhone non li
-  // supporta insieme al bloom e mostrerebbe la scena nera.
-  const wantMsaa = !mobile && !safeMode && renderer.capabilities.isWebGL2;
-  const build = (msaa) => {
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: msaa ? 4 : 0 });
+  /* Pulizia prima del bloom: alcune schede video (soprattutto Mac e iPhone)
+     producono qualche pixel non valido (NaN) o troppo luminoso. Il bloom lo
+     allargherebbe in grossi quadrati neri: qui viene azzerato o limitato. */
+  const Sanitize = {
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+      void main(){
+        vec4 c = texture2D(tDiffuse, vUv);
+        #if __VERSION__ >= 300
+          if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
+        #endif
+        gl_FragColor = vec4(clamp(c.rgb, 0.0, 32.0), clamp(c.a, 0.0, 1.0));
+      }`
+  };
+  const build = () => {
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
     const c = new EffectComposer(renderer, target);
     c.setPixelRatio(renderer.getPixelRatio());
     c.addPass(new RenderPass(scene, camera));
+    c.addPass(new ShaderPass(Sanitize));
     // il bagliore lavora già a mezza risoluzione al suo interno
     c.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), cfg.strength, cfg.radius, cfg.threshold));
     c.addPass(new OutputPass()); // tone mapping e colori finali
@@ -107,8 +125,7 @@ export async function createEffects(renderer, scene, camera, { mobile, dpr, safe
     renderer.setRenderTarget(null);
     return ok && gl.getError() === gl.NO_ERROR;
   };
-  composer = build(wantMsaa);
-  if (!works(composer) && wantMsaa) { composer.dispose(); composer = build(false); }
+  composer = build();
   if (!works(composer)) {
     composer.dispose(); composer = null;
     console.warn('Bloom non supportato su questo dispositivo, rendering normale.');

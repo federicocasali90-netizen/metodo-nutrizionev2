@@ -29,7 +29,7 @@ Con il doppio clic su `index.html` la scena non parte: i browser bloccano i modu
 - **Desktop**: il testo sta su un lato (`side`) e la scena si sposta dal lato opposto. La camera segue leggermente il mouse.
 - **Telefono** e schermi sotto i 900 px: scena in alto, card dei testi in basso, campo visivo più ampio, pulsante "Richiedi l'analisi gratuita" fisso in basso.
 - **Luci**: un faro dall'alto illumina la sezione in vista, ogni stazione ha un fascio di luce e una pozza luminosa a terra, impulsi di luce corrono sul sentiero e il colore delle luci sfuma da una sezione all'altra (menta, lime, verde acqua).
-- **Bloom**: bagliore morbido solo sulle parti più luminose, con bordi lisci (multisample).
+- **Bloom**: bagliore morbido solo sulle parti più luminose. Prima del bloom un filtro pulisce i pixel non validi, che su Mac e iPhone diventerebbero quadrati neri.
 - **Prestazioni**: la scena parte alla risoluzione piena dello schermo (massimo 2×, anche su telefono); se il dispositivo scende sotto i 38 fps la risoluzione cala a gradini (1,5× → 1,25× → 1×) e solo alla fine si spegne il bloom. Poi: ombre più leggere su telefono, animazioni solo vicino alla camera, pausa quando la scheda non è visibile.
 - **Fallback**: senza WebGL compare il logo piatto e tutti i testi restano leggibili. Con "riduci movimento" attivo la camera si sposta senza animazioni.
 
