@@ -54,7 +54,11 @@ async function start() {
 
   const canvas = document.getElementById('scene');
   const mobile = matchMedia('(max-width: 899px), (pointer: coarse)').matches;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2); // se il telefono fatica, effects.js la abbassa
+  // Modalità prudente: se in questa sessione la grafica 3D si era bloccata,
+  // si riparte con risoluzione più bassa e senza bloom.
+  let safeMode = false;
+  try { safeMode = sessionStorage.getItem('mn3d-safe') === '1'; } catch (e) {}
+  const dpr = Math.min(window.devicePixelRatio || 1, safeMode ? 1.5 : 2); // se il telefono fatica, effects.js la abbassa
 
   let renderer;
   try {
@@ -62,6 +66,13 @@ async function start() {
   } catch (e) { return fallback(ui); }
 
   renderer.setPixelRatio(dpr);
+  // se il telefono perde la grafica 3D (memoria piena), ricarica in modalità prudente
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    let already = false;
+    try { already = sessionStorage.getItem('mn3d-safe') === '1'; sessionStorage.setItem('mn3d-safe', '1'); } catch (err) {}
+    if (!already) location.reload();
+  }, { once: true });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -76,7 +87,7 @@ async function start() {
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 160);
   const rig = createCameraRig(camera, world.stations, { reduced });
   setLoad(0.6, 'Accendo le luci…');
-  const fx = await createEffects(renderer, world.scene, camera, { mobile, dpr });
+  const fx = await createEffects(renderer, world.scene, camera, { mobile, dpr, safeMode });
 
   const resize = () => {
     const w = window.innerWidth, h = window.innerHeight;

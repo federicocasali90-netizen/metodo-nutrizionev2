@@ -24,7 +24,7 @@ export const BLOOM = {
 };
 const MIN_FPS = 38;
 
-export async function createEffects(renderer, scene, camera, { mobile, dpr }) {
+export async function createEffects(renderer, scene, camera, { mobile, dpr, safeMode = false }) {
   /* Nitidezza adattiva: si parte dalla risoluzione piena dello schermo (max 2×)
      e, solo se il dispositivo fatica, si scende di un gradino alla volta.
      All'ultimo gradino si spegne il bloom. */
@@ -68,7 +68,7 @@ export async function createEffects(renderer, scene, camera, { mobile, dpr }) {
       }
     }
   };
-  if (!BLOOM.enabled) return fx;
+  if (!BLOOM.enabled || safeMode) return fx;
 
   let mods;
   try {
@@ -85,18 +85,35 @@ export async function createEffects(renderer, scene, camera, { mobile, dpr }) {
   const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = mods;
 
   const cfg = mobile ? BLOOM.mobile : BLOOM.desktop;
-  // bordi lisci anche con il bloom attivo (multisample, WebGL2)
-  const target = new THREE.WebGLRenderTarget(1, 1, {
-    type: THREE.HalfFloatType,
-    samples: renderer.capabilities.isWebGL2 ? 4 : 0
-  });
-  composer = new EffectComposer(renderer, target);
-  composer.setPixelRatio(dpr);
-  composer.addPass(new RenderPass(scene, camera));
-  // il bagliore lavora già a mezza risoluzione al suo interno
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), cfg.strength, cfg.radius, cfg.threshold));
-  composer.addPass(new OutputPass()); // tone mapping e colori finali
-  composer.setSize(size[0], size[1]);
+  // Bordi lisci (multisample) solo su desktop: Safari su iPhone non li
+  // supporta insieme al bloom e mostrerebbe la scena nera.
+  const wantMsaa = !mobile && !safeMode && renderer.capabilities.isWebGL2;
+  const build = (msaa) => {
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: msaa ? 4 : 0 });
+    const c = new EffectComposer(renderer, target);
+    c.setPixelRatio(renderer.getPixelRatio());
+    c.addPass(new RenderPass(scene, camera));
+    // il bagliore lavora già a mezza risoluzione al suo interno
+    c.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), cfg.strength, cfg.radius, cfg.threshold));
+    c.addPass(new OutputPass()); // tone mapping e colori finali
+    c.setSize(size[0], size[1]);
+    return c;
+  };
+  // controlla che il dispositivo riesca davvero a usare il buffer del bloom
+  const works = (c) => {
+    const gl = renderer.getContext();
+    renderer.setRenderTarget(c.readBuffer);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    renderer.setRenderTarget(null);
+    return ok && gl.getError() === gl.NO_ERROR;
+  };
+  composer = build(wantMsaa);
+  if (!works(composer) && wantMsaa) { composer.dispose(); composer = build(false); }
+  if (!works(composer)) {
+    composer.dispose(); composer = null;
+    console.warn('Bloom non supportato su questo dispositivo, rendering normale.');
+    return fx;
+  }
   enabled = true;
   return fx;
 }
