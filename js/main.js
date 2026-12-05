@@ -54,7 +54,7 @@ async function start() {
 
   const canvas = document.getElementById('scene');
   const mobile = matchMedia('(max-width: 899px), (pointer: coarse)').matches;
-  const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2); // se il telefono fatica, effects.js la abbassa
 
   let renderer;
   try {
