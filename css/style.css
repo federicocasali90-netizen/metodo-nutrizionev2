@@ -241,6 +241,10 @@ details[open] .plus::after { transform: rotate(0); }
 .form-trust { display: grid; gap: 6px; margin-top: 16px; padding: 12px 14px; border-radius: var(--r-md); background: rgb(127 242 198 / 7%); border: 1px solid rgb(127 242 198 / 18%); }
 .form-trust li { position: relative; padding-left: 22px; font-size: .86rem; font-weight: 650; }
 .form-trust li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 10px; height: 6px; border-left: 2px solid var(--mint); border-bottom: 2px solid var(--mint); transform: rotate(-45deg); }
+.form-fail { margin-top: 14px; padding: 14px 16px; border-radius: var(--r-md); border: 1px solid rgb(255 170 140 / 45%); background: rgb(255 120 90 / 8%); font-size: .9rem; line-height: 1.55; }
+.form-fail p { margin: 0 0 8px; }
+.form-fail a { color: var(--text); font-weight: 700; text-underline-offset: 3px; }
+.form-copy { background: none; border: 0; padding: 0; font: inherit; font-weight: 800; color: var(--mint); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .honeypot { position: absolute !important; left: -9999px !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; }
 
 /* Footer */

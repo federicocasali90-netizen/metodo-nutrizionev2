@@ -17,7 +17,7 @@
 (function () {
   'use strict';
 
-  var META_PIXEL_ID = ''; // ✏️ es. '123456789012345'
+  var META_PIXEL_ID = '1161545629623756'; // ✏️ ID del Pixel di Meta di Metodo Nutrizione
   var STORAGE_KEY = 'mn-consenso-cookie-v1';
   var PRIVACY_URL = 'privacy.html';
 
